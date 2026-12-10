@@ -177,14 +177,12 @@ server.registerTool(
       "rather than unpopular, and NOT audience size) — and `preview_loudness.integrated_lufs`, the " +
       "BS.1770 integrated loudness of the 30-second preview (often the chorus, so a little louder " +
       "than the full track). Provide AT LEAST ONE of: a track " +
-      "name (optionally with artist), an ISRC, a MusicBrainz recording ID (mbid), or a Spotify " +
-      "track ID — if you know several, send them all rather than choosing; they resolve by " +
-      "precedence (track > isrc > mbid > spotify_id) and the rest are ignored. For reliable coverage, identify by track name (+artist) or ISRC: a name miss " +
+      "name (optionally with artist), an ISRC, or a MusicBrainz recording ID (mbid) — if you " +
+      "know several, send them all rather than choosing; they resolve by precedence " +
+      "(track > isrc > mbid) and the rest are ignored. A name or ISRC miss " +
       "queues an on-demand fetch + analysis so even tracks not yet in the catalog get ingested " +
-      "and returned shortly. A raw Spotify ID is resolved per request: we read the track's " +
-      "title from Spotify's public embed page and match it against our catalogue (no Spotify " +
-      "IDs are stored); a title several artists share is ambiguous and misses rather than " +
-      "guessing — not a universal Spotify-ID reverse lookup. " +
+      "and returned shortly. Spotify track IDs are no longer resolved (since 2026-12-10, " +
+      "Spotify's developer terms): `spotify_id` is still accepted but always misses. " +
       "Covers about 2M fully analysed tracks (instant) plus 7.5M+ via MusicBrainz + " +
       "AcousticBrainz fallback; GET /cache/stats returns the live count as " +
       "tracks_analyzed. " +
@@ -204,7 +202,7 @@ server.registerTool(
         .min(1)
         .max(200)
         .optional()
-        .describe("Track name. Supply this OR isrc OR mbid OR spotify_id."),
+        .describe("Track name. Supply this OR isrc OR mbid."),
       artist: z
         .string()
         .max(200)
@@ -224,7 +222,7 @@ server.registerTool(
         .string()
         .max(80)
         .optional()
-        .describe("Spotify track ID (also accepts a spotify:track: URI or an open.spotify.com URL). Resolved per request by reading the track's title from Spotify's public embed page and matching it against our catalogue (no Spotify IDs are stored) — a title several artists share is ambiguous and 404s rather than guessing, so it is still not a universal Spotify-ID reverse lookup. For reliable coverage, look up by `track` (+ `artist`) or by `isrc` instead; if your own Spotify app already gives you the track's external_ids.isrc, pass that as `isrc`."),
+        .describe("Spotify track ID. No longer resolved (since 2026-12-10, Spotify's developer terms) — always misses. Use `track` (+ `artist`) or `isrc` instead."),
     },
   },
   async ({ track, artist, isrc, mbid, spotify_id }) => {
@@ -1186,7 +1184,7 @@ server.registerTool(
         .string()
         .max(80)
         .optional()
-        .describe("Spotify track ID (also accepts a spotify:track: URI or open.spotify.com URL). Resolved per request by reading the track's title from Spotify's public embed page and matching it against our catalogue (no Spotify IDs are stored) — a title several artists share is ambiguous and misses rather than guessing; prefer track (+artist) or isrc."),
+        .describe("Spotify track ID. No longer resolved (since 2026-12-10, Spotify's developer terms) — always misses. Use track (+artist) or isrc."),
       track_id: z
         .string()
         .min(1)
