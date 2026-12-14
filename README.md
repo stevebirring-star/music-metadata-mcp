@@ -4,7 +4,7 @@ MCP server for the [FreqBlog Music API](https://freqblog.com/?utm_source=github&
 
 Lets Claude, Cursor, Windsurf, and any MCP-compatible AI assistant look up audio features, build harmonic playlists, check lyrics availability, render waveforms, and export DJ-ready files. For reliable, full-catalog results, identify tracks by **name** (+ optional artist) or **ISRC** — a track name alone works, no Spotify account or ISRC needed. MusicBrainz IDs are also accepted. **Spotify track IDs are no longer resolved** (since 10 December 2026 — Spotify's developer terms don't allow their data to power a third-party service).
 
-## Tools (v2.21.0 — 25 total)
+## Tools (v2.22.0 — 25 total)
 
 ### Core lookup
 | Tool | Description |
