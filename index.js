@@ -177,9 +177,10 @@ server.registerTool(
       "rather than unpopular, and NOT audience size) — and `preview_loudness.integrated_lufs`, the " +
       "BS.1770 integrated loudness of the 30-second preview (often the chorus, so a little louder " +
       "than the full track). Provide AT LEAST ONE of: a track " +
-      "name (optionally with artist), an ISRC, or a MusicBrainz recording ID (mbid) — if you " +
-      "know several, send them all rather than choosing; they resolve by precedence " +
-      "(track > isrc > mbid) and the rest are ignored. A name or ISRC miss " +
+      "name (optionally with artist), an ISRC, a FreqBlog catalog id (track_id — the " +
+      "itunes_track_id from an earlier result; returns exactly that track), or a MusicBrainz " +
+      "recording ID (mbid) — if you know several, send them all rather than choosing; they " +
+      "resolve by precedence (track > isrc > track_id > mbid) and the rest are ignored. A name or ISRC miss " +
       "queues an on-demand fetch + analysis so even tracks not yet in the catalog get ingested " +
       "and returned shortly. Spotify track IDs are no longer resolved (since 2026-12-10, " +
       "Spotify's developer terms): `spotify_id` is still accepted but always misses. " +
@@ -202,7 +203,7 @@ server.registerTool(
         .min(1)
         .max(200)
         .optional()
-        .describe("Track name. Supply this OR isrc OR mbid."),
+        .describe("Track name. Supply this OR isrc OR track_id OR mbid."),
       artist: z
         .string()
         .max(200)
@@ -213,6 +214,12 @@ server.registerTool(
         .max(15)
         .optional()
         .describe("ISRC, e.g. USUM71900001. Matched exactly first; on a miss the recording is resolved and queued for analysis."),
+      track_id: z
+        .string()
+        .min(1)
+        .max(80)
+        .optional()
+        .describe("FreqBlog catalog id: the itunes_track_id from an earlier result (this tool, search_tracks, or the set tools). Returns exactly that track; never queues an ingest. Send it on its own — track/isrc take precedence over it."),
       mbid: z
         .string()
         .max(40)
@@ -225,21 +232,22 @@ server.registerTool(
         .describe("Spotify track ID. No longer resolved (since 2026-12-10, Spotify's developer terms) — always misses. Use `track` (+ `artist`) or `isrc` instead."),
     },
   },
-  async ({ track, artist, isrc, mbid, spotify_id }) => {
+  async ({ track, artist, isrc, track_id, mbid, spotify_id }) => {
     const supplied = [
       ["track", track],
       ["isrc", isrc],
+      ["track_id", track_id],
       ["mbid", mbid],
       ["spotify_id", spotify_id],
     ].filter(([, v]) => v != null && String(v).length > 0);
-    // ⚠ Listed in the API's PRECEDENCE order (track > isrc > mbid > spotify_id): several
+    // ⚠ Listed in the API's PRECEDENCE order (track > isrc > track_id > mbid > spotify_id): several
     // identifiers is an ordinary shape, so take the first and ignore the rest rather than
     // rejecting. Erroring here is what broke a real integration on 2026-08-11. Only the
     // winner is forwarded, so THIS order decides what MCP users get — keep it in step with
     // music-api app/lookup_params.LOOKUP_MODE_PRECEDENCE.
     if (supplied.length === 0) {
       throw new Error(
-        "Provide at least one of: track (optionally with artist), isrc, mbid, or spotify_id."
+        "Provide at least one of: track (optionally with artist), isrc, track_id, mbid, or spotify_id."
       );
     }
     const [key, value] = supplied[0];
@@ -253,8 +261,8 @@ server.registerTool(
     // "queued, retry". The API caps the wait at 25s (< its 30s gateway timeout), returns a
     // terminal 404 if it decides mid-wait that the track has no analysable audio
     // (2026-07-30 — so the model stops instead of re-polling a verdict that won't change),
-    // and falls back to a 202 if the ingest isn't ready in time. (mbid/spotify_id still
-    // 404 on miss — no ingest, so no wait.)
+    // and falls back to a 202 if the ingest isn't ready in time. (track_id/mbid/spotify_id
+    // still 404 on miss — no ingest, so no wait.)
     if (key === "track" || key === "isrc") params.set("wait", "25");
     return text(await apiGet(`/lookup?${params}`));
   }
@@ -1195,10 +1203,9 @@ server.registerTool(
   },
   async ({ track, artist, isrc, mbid, spotify_id, track_id }) => {
     const supplied = [
-      // ⚠ /tag's precedence, which is NOT /lookup's: track_id sits third, not last. No
-      // /tag mode queues an ingest, so the order is "most likely to resolve" — track_id
-      // is exact but a metadata-only catalog row still 404s. Mirrors music-api
-      // app/lookup_params.TAG_MODE_PRECEDENCE; keep the two in step.
+      // /tag's precedence — the same as /lookup's since 2026-12-14, when /lookup gained
+      // track_id in the same slot. Mirrors music-api app/lookup_params.TAG_MODE_PRECEDENCE
+      // (== LOOKUP_MODE_PRECEDENCE); keep the three in step.
       ["track", track],
       ["isrc", isrc],
       ["track_id", track_id],
