@@ -356,9 +356,11 @@ server.registerTool(
     description:
       "Look up audio features for up to 50 tracks in a single request, by name and/or ISRC. " +
       "ISRC is matched exactly first (best for CJK/K-pop/niche tracks whose fuzzy name-match misses), " +
-      "name as the fallback. Much faster than looping lookup_track. " +
+      "name as the fallback. An item may also carry track_id (the itunes_track_id from an earlier " +
+      "result): it is tried before anything else and returns exactly that track. " +
+      "Much faster than looping lookup_track. " +
       "One bad entry never fails the batch: items beyond the 50-per-call cap come back with " +
-      "found:false and backfill_status 'over_limit', and an item missing BOTH track and isrc comes " +
+      "found:false and backfill_status 'over_limit', and an item missing all of track, isrc and track_id comes " +
       "back 'invalid_no_query' — neither is processed or charged. The response 'skipped' field counts " +
       "them, so split a long list into calls of <=50 and resubmit any skipped rows (up to 200 accepted per call). " +
       "Billed per item that returns features or queues an on-demand ingest; an ISRC/name with no match anywhere is free. "
@@ -366,7 +368,7 @@ server.registerTool(
       "For a found:false item, backfill_status 'queued', 'processing' or 'deferred' means retry later; " +
       "'unavailable' is terminal (with terminal, reason and retry_after_days — treat it as a miss until then); " +
       "null means no match anywhere. " +
-      "Returns found/not_found/skipped counts alongside individual results (each echoes back its isrc).",
+      "Returns found/not_found/skipped counts alongside individual results (each echoes back its isrc and track_id).",
     inputSchema: {
       tracks: z
         .array(
@@ -392,14 +394,23 @@ server.registerTool(
                 .describe(
                   "ISRC, e.g. 'USUM71900001' (hyphens optional). Matched exactly first. Supply this OR track."
                 ),
+              track_id: z
+                .string()
+                .min(1)
+                .max(80)
+                .optional()
+                .describe(
+                  "FreqBlog catalog id (the itunes_track_id from an earlier result). Tried first; returns exactly that track. If it misses, isrc then track are tried."
+                ),
             })
         )
         .min(1)
         .max(200)
         .describe(
           "Array of tracks to look up by name and/or ISRC. Up to 50 are processed per call; " +
-          "extra items (up to 200 accepted) and any item missing both track and isrc come back " +
-          "skipped (see the response's `skipped` count). Each item should carry `track` or `isrc`."
+          "extra items (up to 200 accepted) and any item missing all of track, isrc and track_id " +
+          "come back skipped (see the response's `skipped` count). Each item should carry `track`, " +
+          "`isrc` or `track_id`."
         ),
     },
   },
